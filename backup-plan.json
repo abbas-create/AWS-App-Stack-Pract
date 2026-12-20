@@ -1,0 +1,15 @@
+{
+    "templateRules": [
+        {
+            "ruleName": "Daily-Backup-Rule",
+            "scheduleExpression": "cron(30 0 ? * * *)",
+            "scheduleExpressionTimezone": "Asia/Riyadh",
+            "startWindowMinutes": 480,
+            "completionWindowMinutes": 10080,
+            "lifecycle": {
+                "toDeletedAfterDays": 7
+            }
+        }
+    ],
+    "signature": "rf6Z35zv1ufalwDeSZ47MuP7uDasA/UExdaIoatpUfeBVWnoNwEXe+UlQmFZ7Km4wYEAlD/rJS1MCMq044qGh1LTB1Iutcs5e1t6AFebdr0ekS82fsO+3HdrfT2jAS+tgY/tCXhmuDH9YyCY7+aBUdd99GzdMv9YhD7zMastNx+pIVC8kvJOw/loXBxMxkdCAEDOTEWuihKP73CnGQFsVaRl7J5Al8h1lWTp33VjGcfHm0XAsjEFOu+gDhEyEDax4XwPHITifUKTmuQ0xSXDnuwpFrFOkKKv4Ir3RZD1xh37mXrPBvgKxBt7zEJbDn3Z"
+}

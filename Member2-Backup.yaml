@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CSC492 Option 5 - Daily backups for tagged EC2 instances and RDS databases in us-east-1.
+# Deploy once in the production lab. See deployment.md before tagging.
+Rules:
+  RegionCheck:
+    Assertions:
+      - Assert:
+          Fn::Equals:
+            - Ref: AWS::Region
+            - us-east-1
+        AssertDescription: Choose us-east-1 (N. Virginia) for this lab.
+Resources:
+  PrimaryVault:
+    Type: AWS::Backup::BackupVault
+    # Keep recovery points during stack removal. Check storage after the drill.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: Primary-Backup-Vault
+  PrimaryPlan:
+    Type: AWS::Backup::BackupPlan
+    Properties:
+      BackupPlan:
+        BackupPlanName: Primary-Backup-Plan
+        BackupPlanRule:
+          - RuleName: Daily-Backup-Rule
+            TargetBackupVault:
+              Ref: PrimaryVault
+            ScheduleExpression: 'cron(30 0 ? * * *)'
+            ScheduleExpressionTimezone: Asia/Riyadh
+            StartWindowMinutes: 480
+            CompletionWindowMinutes: 10080
+            EnableContinuousBackup: false
+            Lifecycle:
+              DeleteAfterDays: 7
+  PrimarySelection:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId:
+        Ref: PrimaryPlan
+      BackupSelection:
+        SelectionName: Primary-Backup-Resources
+        IamRoleArn:
+          Fn::Sub: 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole'
+        Resources:
+          - Fn::Sub: 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+          - Fn::Sub: 'arn:${AWS::Partition}:rds:${AWS::Region}:${AWS::AccountId}:db:*'
+        Conditions:
+          StringEquals:
+            - ConditionKey: aws:ResourceTag/Backup
+              ConditionValue: Enabled
+Outputs:
+  PlanId:
+    Value:
+      Ref: PrimaryPlan
+  VaultName:
+    Value:
+      Ref: PrimaryVault
