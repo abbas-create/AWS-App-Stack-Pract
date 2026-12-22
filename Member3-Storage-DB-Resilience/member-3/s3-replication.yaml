@@ -1,0 +1,66 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CSC492 Option 5 Member 3 - private, versioned same-region S3 buckets and replication using the existing Learner Lab role.
+Parameters:
+  ProjectPrefix:
+    Type: String
+    Default: csc492-dr
+    AllowedPattern: '[a-z0-9][a-z0-9-]{1,33}[a-z0-9]'
+    Description: Short lower-case bucket prefix (bucket names include the deployment account ID).
+  ReplicationRoleName:
+    Type: String
+    Default: LabRole
+    Description: Existing IAM role trusted by S3 with replication permissions.
+Resources:
+  ReplicaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectPrefix}-${AWS::AccountId}-replica'
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+  PrimaryBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectPrefix}-${AWS::AccountId}-primary'
+      VersioningConfiguration:
+        Status: Enabled
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      ReplicationConfiguration:
+        Role: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ReplicationRoleName}'
+        Rules:
+          - Id: disaster-recovery-replication
+            Status: Enabled
+            Priority: 1
+            Filter:
+              Prefix: ''
+            DeleteMarkerReplication:
+              Status: Disabled
+            Destination:
+              Bucket: !GetAtt ReplicaBucket.Arn
+Outputs:
+  PrimaryBucketName:
+    Value: !Ref PrimaryBucket
+  ReplicaBucketName:
+    Value: !Ref ReplicaBucket
