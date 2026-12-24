@@ -1,0 +1,84 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  CSC492 Member 4. Optional internal ALB for two EXISTING lab web servers.
+  Deploy only during an approved, funded drill. Contains no compute or DB.
+
+Parameters:
+  Vpc:
+    Type: AWS::EC2::VPC::Id
+  SubnetA:
+    Type: AWS::EC2::Subnet::Id
+    Description: Existing us-east-1a subnet in the selected VPC
+  SubnetB:
+    Type: AWS::EC2::Subnet::Id
+    Description: Existing us-east-1b subnet in the selected VPC
+  LoadBalancerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Existing SG allowing HTTP from the private observer and to the two web servers
+  PrimaryInstance:
+    Type: AWS::EC2::Instance::Id
+    Description: Apache server in us-east-1a
+  RecoveryInstance:
+    Type: AWS::EC2::Instance::Id
+    Description: Apache server in us-east-1b
+
+Rules:
+  LabOnly:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', us-east-1]
+        AssertDescription: Use N. Virginia only.
+      - Assert: !Not [!Equals [!Ref PrimaryInstance, !Ref RecoveryInstance]]
+        AssertDescription: Select two different web servers.
+      - Assert: !Not [!Equals [!Ref SubnetA, !Ref SubnetB]]
+        AssertDescription: Select different subnets in the two project AZs.
+
+Resources:
+  DrillALB:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internal
+      Type: application
+      IpAddressType: ipv4
+      Subnets: [!Ref SubnetA, !Ref SubnetB]
+      SecurityGroups: [!Ref LoadBalancerSecurityGroup]
+      Tags:
+        - Key: Project
+          Value: CSC492-Member4
+  WebTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref Vpc
+      TargetType: instance
+      Protocol: HTTP
+      Port: 80
+      HealthCheckProtocol: HTTP
+      HealthCheckPort: traffic-port
+      HealthCheckPath: /index.php
+      HealthCheckIntervalSeconds: 10
+      HealthCheckTimeoutSeconds: 5
+      UnhealthyThresholdCount: 2
+      HealthyThresholdCount: 2
+      Matcher:
+        HttpCode: '200'
+      TargetGroupAttributes:
+        - Key: load_balancing.cross_zone.enabled
+          Value: 'true'
+        - Key: stickiness.enabled
+          Value: 'false'
+      Targets:
+        - Id: !Ref PrimaryInstance
+        - Id: !Ref RecoveryInstance
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref DrillALB
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref WebTargets
+Outputs:
+  ApplicationURL:
+    Value: !Sub 'http://${DrillALB.DNSName}/index.php'
+  TargetGroupArn:
+    Value: !Ref WebTargets
