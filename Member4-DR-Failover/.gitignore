@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+member4-run-*.json
+private/
+.env
+db.php
+*.pem
+*.ppk
+*.jsonl
+credentials
+lab-credentials*
+[Aa][Ww][Ss] [Cc][Ll][Ii]*
